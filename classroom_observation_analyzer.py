@@ -117,9 +117,14 @@ def get_all_sections_agreement(observation):
     total_matches = 0
     total_indicators = 0
 
+    # Check if human_results exists and is not None
+    human_results = observation.get('human_results')
+    if not human_results:
+        return 0, 0, 0
+
     for section in ['section_b', 'section_c', 'section_d']:
-        if 'human_results' in observation and section in observation['human_results']:
-            human_scores = observation['human_results'][section].get('scores', {})
+        if section in human_results:
+            human_scores = human_results[section].get('scores', {})
             ai_scores = observation.get('ai_results', {}).get(section, {}).get('scores', {})
 
             if human_scores and ai_scores:
@@ -135,7 +140,7 @@ def display_observation_selector(observations):
     st.sidebar.header("📋 Select Observation")
 
     # Search and filter
-    search_query = st.sidebar.text_input("🔍 Search by Teacher/School", "")
+    search_query = st.sidebar.text_input("🔍 Search by FDE ID/Teacher/School", "")
 
     # Filter observations
     filtered_obs = observations
@@ -143,7 +148,8 @@ def display_observation_selector(observations):
         filtered_obs = [
             obs for obs in observations
             if search_query.lower() in obs.get('teacher_name', '').lower() or
-               search_query.lower() in obs.get('school_name', '').lower()
+               search_query.lower() in obs.get('school_name', '').lower() or
+               search_query.lower() in str(obs.get('fde_lesson_plan_id', '')).lower()
         ]
 
     st.sidebar.write(f"Showing {len(filtered_obs)} of {len(observations)} observations")
@@ -151,10 +157,11 @@ def display_observation_selector(observations):
     # Create selection list
     observation_options = []
     for idx, obs in enumerate(filtered_obs):
+        fde_id = obs.get('fde_lesson_plan_id', 'N/A')
         teacher = obs.get('teacher_name', 'Unknown')
         school = obs.get('school_name', 'Unknown')
         agreement, _, _ = get_all_sections_agreement(obs)
-        observation_options.append(f"{idx + 1}. {teacher} | {school} | {agreement:.0f}% match")
+        observation_options.append(f"{idx + 1}. FDE-{fde_id} | {teacher} | {school} | {agreement:.0f}% match")
 
     if observation_options:
         selected_idx = st.sidebar.selectbox(
@@ -344,7 +351,8 @@ def display_observation_detail(observation, idx):
     """Display detailed view of a single observation"""
 
     # Header with metadata
-    st.markdown(f'<h2 class="main-header">Observation #{idx + 1}</h2>', unsafe_allow_html=True)
+    fde_id = observation.get('fde_lesson_plan_id', 'N/A')
+    st.markdown(f'<h2 class="main-header">Observation #{idx + 1} - FDE Lesson Plan: {fde_id}</h2>', unsafe_allow_html=True)
 
     col1, col2, col3, col4 = st.columns(4)
 
@@ -400,21 +408,25 @@ def display_observation_detail(observation, idx):
         with col2:
             st.subheader("Agreement Summary by Section")
 
-            for section_name, section_label in [
-                ('section_b', 'Section B'),
-                ('section_c', 'Section C'),
-                ('section_d', 'Section D')
-            ]:
-                if 'human_results' in observation and section_name in observation['human_results']:
-                    human_scores = observation['human_results'][section_name].get('scores', {})
-                    ai_scores = observation.get('ai_results', {}).get(section_name, {}).get('scores', {})
+            human_results = observation.get('human_results')
+            if human_results:
+                for section_name, section_label in [
+                    ('section_b', 'Section B'),
+                    ('section_c', 'Section C'),
+                    ('section_d', 'Section D')
+                ]:
+                    if section_name in human_results:
+                        human_scores = human_results[section_name].get('scores', {})
+                        ai_scores = observation.get('ai_results', {}).get(section_name, {}).get('scores', {})
 
-                    if human_scores and ai_scores:
-                        matches, mismatches, agreement_pct = calculate_agreement(human_scores, ai_scores)
+                        if human_scores and ai_scores:
+                            matches, mismatches, agreement_pct = calculate_agreement(human_scores, ai_scores)
 
-                        # Progress bar
-                        st.write(f"**{section_label}:** {agreement_pct:.1f}% ({matches}/{len(human_scores)})")
-                        st.progress(agreement_pct / 100)
+                            # Progress bar
+                            st.write(f"**{section_label}:** {agreement_pct:.1f}% ({matches}/{len(human_scores)})")
+                            st.progress(agreement_pct / 100)
+            else:
+                st.warning("No human evaluation data available for this observation")
 
     with tab_metrics:
         display_metrics(observation)
@@ -422,8 +434,9 @@ def display_observation_detail(observation, idx):
     with tab_section_b:
         st.header("Section B: Teaching Indicators")
 
-        if 'human_results' in observation and 'section_b' in observation['human_results']:
-            human_scores = observation['human_results']['section_b'].get('scores', {})
+        human_results = observation.get('human_results')
+        if human_results and 'section_b' in human_results:
+            human_scores = human_results['section_b'].get('scores', {})
             ai_scores = observation.get('ai_results', {}).get('section_b', {}).get('scores', {})
             indicator_details = observation.get('ai_results', {}).get('section_b', {}).get('indicator_details', {})
 
@@ -432,13 +445,14 @@ def display_observation_detail(observation, idx):
             st.markdown("---")
             display_evidence_only(observation, 'section_b')
         else:
-            st.warning("No Section B data available")
+            st.warning("No Section B human evaluation data available")
 
     with tab_section_c:
         st.header("Section C: Additional Indicators")
 
-        if 'human_results' in observation and 'section_c' in observation['human_results']:
-            human_scores = observation['human_results']['section_c'].get('scores', {})
+        human_results = observation.get('human_results')
+        if human_results and 'section_c' in human_results:
+            human_scores = human_results['section_c'].get('scores', {})
             ai_scores = observation.get('ai_results', {}).get('section_c', {}).get('scores', {})
             indicator_details = observation.get('ai_results', {}).get('section_c', {}).get('indicator_details', {})
 
@@ -447,13 +461,14 @@ def display_observation_detail(observation, idx):
             st.markdown("---")
             display_evidence_only(observation, 'section_c')
         else:
-            st.warning("No Section C data available")
+            st.warning("No Section C human evaluation data available")
 
     with tab_section_d:
         st.header("Section D: Additional Indicators")
 
-        if 'human_results' in observation and 'section_d' in observation['human_results']:
-            human_scores = observation['human_results']['section_d'].get('scores', {})
+        human_results = observation.get('human_results')
+        if human_results and 'section_d' in human_results:
+            human_scores = human_results['section_d'].get('scores', {})
             ai_scores = observation.get('ai_results', {}).get('section_d', {}).get('scores', {})
             indicator_details = observation.get('ai_results', {}).get('section_d', {}).get('indicator_details', {})
 
@@ -462,7 +477,7 @@ def display_observation_detail(observation, idx):
             st.markdown("---")
             display_evidence_only(observation, 'section_d')
         else:
-            st.warning("No Section D data available")
+            st.warning("No Section D human evaluation data available")
 
     with tab_feedback:
         display_feedback(observation)
@@ -506,13 +521,17 @@ def display_analytics_dashboard(observations):
     section_agreements = {'Section B': [], 'Section C': [], 'Section D': []}
 
     for obs in observations:
+        human_results = obs.get('human_results')
+        if not human_results:
+            continue
+
         for section_name, section_label in [
             ('section_b', 'Section B'),
             ('section_c', 'Section C'),
             ('section_d', 'Section D')
         ]:
-            if 'human_results' in obs and section_name in obs['human_results']:
-                human_scores = obs['human_results'][section_name].get('scores', {})
+            if section_name in human_results:
+                human_scores = human_results[section_name].get('scores', {})
                 ai_scores = obs.get('ai_results', {}).get(section_name, {}).get('scores', {})
 
                 if human_scores and ai_scores:
