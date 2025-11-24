@@ -32,30 +32,39 @@ st.markdown("""
         background-color: #e9ecef;
     }
     .score-match {
-        background-color: #d4edda;
-        color: #155724;
+        background-color: #28a745;
+        color: #ffffff;
         padding: 0.25rem 0.5rem;
         border-radius: 0.25rem;
         font-weight: bold;
     }
     .score-mismatch {
-        background-color: #f8d7da;
-        color: #721c24;
+        background-color: #dc3545;
+        color: #ffffff;
         padding: 0.25rem 0.5rem;
         border-radius: 0.25rem;
         font-weight: bold;
     }
     .score-yes {
-        background-color: #d4edda;
-        color: #155724;
+        background-color: #28a745;
+        color: #ffffff;
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.25rem;
+        font-weight: bold;
     }
     .score-no {
-        background-color: #f8d7da;
-        color: #721c24;
+        background-color: #dc3545;
+        color: #ffffff;
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.25rem;
+        font-weight: bold;
     }
     .score-partial {
-        background-color: #fff3cd;
-        color: #856404;
+        background-color: #ffc107;
+        color: #000000;
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.25rem;
+        font-weight: bold;
     }
     .metric-box {
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -63,6 +72,19 @@ st.markdown("""
         padding: 1.5rem;
         border-radius: 0.5rem;
         text-align: center;
+    }
+    /* Better table styling */
+    .stDataFrame {
+        font-size: 14px;
+    }
+    .stDataFrame td {
+        font-weight: 500;
+    }
+    .stDataFrame th {
+        background-color: #f0f2f6;
+        color: #000000;
+        font-weight: bold;
+        font-size: 15px;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -171,15 +193,27 @@ def display_score_comparison_table(human_scores, ai_scores, section_name, indica
 
     df = pd.DataFrame(comparison_data)
 
-    # Style the dataframe
+    # Style the dataframe with better visibility
     def highlight_match(row):
         if row['Match'] == '✓':
-            return ['background-color: #d4edda'] * len(row)
+            return [
+                'background-color: #d4edda; color: #000000; font-weight: bold',  # Indicator
+                'background-color: #d4edda; color: #1d4e33; font-weight: normal',  # Title
+                'background-color: #d4edda; color: #155724; font-weight: bold',  # Human Score
+                'background-color: #d4edda; color: #155724; font-weight: bold',  # AI Score
+                'background-color: #d4edda; color: #155724; font-weight: bold; font-size: 18px'  # Match
+            ]
         else:
-            return ['background-color: #f8d7da'] * len(row)
+            return [
+                'background-color: #f8d7da; color: #000000; font-weight: bold',  # Indicator
+                'background-color: #f8d7da; color: #721c24; font-weight: normal',  # Title
+                'background-color: #f8d7da; color: #721c24; font-weight: bold',  # Human Score
+                'background-color: #f8d7da; color: #721c24; font-weight: bold',  # AI Score
+                'background-color: #f8d7da; color: #721c24; font-weight: bold; font-size: 18px'  # Match
+            ]
 
     styled_df = df.style.apply(highlight_match, axis=1)
-    st.dataframe(styled_df, width='stretch', hide_index=True)
+    st.dataframe(styled_df, width='stretch', hide_index=True, height=400)
 
     # Calculate and display agreement
     matches, mismatches, agreement_pct = calculate_agreement(human_scores, ai_scores)
@@ -189,8 +223,8 @@ def display_score_comparison_table(human_scores, ai_scores, section_name, indica
     col2.metric("✗ Mismatches", mismatches)
     col3.metric("Agreement", f"{agreement_pct:.1f}%")
 
-def display_evidence_and_feedback(observation, section_name):
-    """Display evidence and feedback for a section"""
+def display_evidence_only(observation, section_name):
+    """Display evidence only for a section (without feedback)"""
     ai_results = observation.get('ai_results', {})
     section_data = ai_results.get(section_name, {})
 
@@ -198,7 +232,6 @@ def display_evidence_and_feedback(observation, section_name):
         return
 
     evidence = section_data.get('evidence', {})
-    feedback = section_data.get('feedback', {})
 
     # Display evidence in tabs
     if evidence:
@@ -235,19 +268,34 @@ def display_evidence_and_feedback(observation, section_name):
                             for quote in ind_evidence['evidence_quotes']:
                                 st.markdown(f"> {quote}")
 
-    # Display feedback
-    if feedback and section_name == 'section_b':
-        st.subheader("💬 Feedback")
+def display_feedback(observation):
+    """Display feedback from Section B in English and Urdu"""
+    ai_results = observation.get('ai_results', {})
+    section_b_data = ai_results.get('section_b', {})
+    feedback = section_b_data.get('feedback', {})
 
-        tab1, tab2 = st.tabs(["📘 English", "📗 Urdu"])
+    if not feedback:
+        st.info("No feedback available for this observation")
+        return
 
-        with tab1:
-            if 'english' in feedback:
-                st.markdown(feedback['english'])
+    st.header("💬 Teacher Feedback")
+    st.markdown("Detailed feedback and improvement suggestions based on the classroom observation.")
 
-        with tab2:
-            if 'urdu' in feedback:
-                st.markdown(feedback['urdu'], unsafe_allow_html=True)
+    st.markdown("---")
+
+    tab1, tab2 = st.tabs(["📘 English Feedback", "📗 Urdu Feedback | اردو رائے"])
+
+    with tab1:
+        if 'english' in feedback:
+            st.markdown(feedback['english'])
+        else:
+            st.info("English feedback not available")
+
+    with tab2:
+        if 'urdu' in feedback:
+            st.markdown(feedback['urdu'], unsafe_allow_html=True)
+        else:
+            st.info("اردو میں رائے دستیاب نہیں ہے")
 
 def display_metrics(observation):
     """Display teaching metrics"""
@@ -326,12 +374,13 @@ def display_observation_detail(observation, idx):
     st.markdown("---")
 
     # Tabs for different sections
-    tab_overview, tab_metrics, tab_section_b, tab_section_c, tab_section_d = st.tabs([
+    tab_overview, tab_metrics, tab_section_b, tab_section_c, tab_section_d, tab_feedback = st.tabs([
         "🏠 Overview",
         "📊 Metrics",
         "📝 Section B",
         "📝 Section C",
-        "📝 Section D"
+        "📝 Section D",
+        "💬 Feedback"
     ])
 
     with tab_overview:
@@ -381,7 +430,7 @@ def display_observation_detail(observation, idx):
             display_score_comparison_table(human_scores, ai_scores, 'Section B', indicator_details)
 
             st.markdown("---")
-            display_evidence_and_feedback(observation, 'section_b')
+            display_evidence_only(observation, 'section_b')
         else:
             st.warning("No Section B data available")
 
@@ -396,7 +445,7 @@ def display_observation_detail(observation, idx):
             display_score_comparison_table(human_scores, ai_scores, 'Section C', indicator_details)
 
             st.markdown("---")
-            display_evidence_and_feedback(observation, 'section_c')
+            display_evidence_only(observation, 'section_c')
         else:
             st.warning("No Section C data available")
 
@@ -411,9 +460,12 @@ def display_observation_detail(observation, idx):
             display_score_comparison_table(human_scores, ai_scores, 'Section D', indicator_details)
 
             st.markdown("---")
-            display_evidence_and_feedback(observation, 'section_d')
+            display_evidence_only(observation, 'section_d')
         else:
             st.warning("No Section D data available")
+
+    with tab_feedback:
+        display_feedback(observation)
 
 def display_analytics_dashboard(observations):
     """Display analytics across all observations"""
