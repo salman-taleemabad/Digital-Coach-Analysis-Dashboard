@@ -555,6 +555,176 @@ def display_analytics_dashboard(observations):
         )
         st.plotly_chart(fig, width='stretch')
 
+    # Indicator-wise accuracy analysis
+    st.markdown("---")
+    st.subheader("📊 Indicator-wise Accuracy Analysis")
+    st.markdown("Shows how often Human and AI agree on each specific indicator across all observations")
+
+    # Calculate indicator-wise accuracy
+    indicator_accuracy = {}
+
+    for obs in observations:
+        human_results = obs.get('human_results')
+        if not human_results:
+            continue
+
+        for section_name in ['section_b', 'section_c', 'section_d']:
+            if section_name in human_results:
+                human_scores = human_results[section_name].get('scores', {})
+                ai_scores = obs.get('ai_results', {}).get(section_name, {}).get('scores', {})
+
+                if human_scores and ai_scores:
+                    for indicator, human_score in human_scores.items():
+                        ai_score = ai_scores.get(indicator)
+
+                        if indicator not in indicator_accuracy:
+                            indicator_accuracy[indicator] = {
+                                'matches': 0,
+                                'total': 0,
+                                'section': section_name.replace('section_', '').upper()
+                            }
+
+                        indicator_accuracy[indicator]['total'] += 1
+                        if human_score == ai_score:
+                            indicator_accuracy[indicator]['matches'] += 1
+
+    # Create DataFrame for indicator accuracy
+    if indicator_accuracy:
+        indicator_data = []
+        for indicator, data in sorted(indicator_accuracy.items()):
+            accuracy = (data['matches'] / data['total'] * 100) if data['total'] > 0 else 0
+            indicator_data.append({
+                'Indicator': indicator,
+                'Section': f"Section {data['section']}",
+                'Matches': data['matches'],
+                'Total': data['total'],
+                'Accuracy (%)': accuracy
+            })
+
+        df_indicators = pd.DataFrame(indicator_data)
+
+        # Create tabs for different views
+        tab1, tab2, tab3 = st.tabs(["📊 Chart View", "📋 Table View", "📈 By Section"])
+
+        with tab1:
+            # Bar chart showing accuracy for all indicators
+            fig = px.bar(
+                df_indicators,
+                x='Indicator',
+                y='Accuracy (%)',
+                color='Section',
+                title="Indicator-wise Accuracy: Human vs AI Agreement",
+                labels={'Accuracy (%)': 'Agreement Percentage'},
+                text='Accuracy (%)',
+                color_discrete_map={
+                    'Section B': '#3498db',
+                    'Section C': '#2ecc71',
+                    'Section D': '#e74c3c'
+                }
+            )
+            fig.update_traces(texttemplate='%{text:.1f}%', textposition='outside')
+            fig.update_layout(
+                xaxis_title="Indicator",
+                yaxis_title="Accuracy (%)",
+                yaxis_range=[0, 105],
+                showlegend=True
+            )
+            st.plotly_chart(fig, width='stretch')
+
+            # Add interpretation
+            avg_indicator_accuracy = df_indicators['Accuracy (%)'].mean()
+            best_indicator = df_indicators.loc[df_indicators['Accuracy (%)'].idxmax()]
+            worst_indicator = df_indicators.loc[df_indicators['Accuracy (%)'].idxmin()]
+
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                st.metric("Average Indicator Accuracy", f"{avg_indicator_accuracy:.1f}%")
+            with col2:
+                st.metric(
+                    "Best Performing Indicator",
+                    best_indicator['Indicator'],
+                    f"{best_indicator['Accuracy (%)']:.1f}%"
+                )
+            with col3:
+                st.metric(
+                    "Worst Performing Indicator",
+                    worst_indicator['Indicator'],
+                    f"{worst_indicator['Accuracy (%)']:.1f}%"
+                )
+
+        with tab2:
+            # Table view with detailed statistics
+            def style_accuracy_row(row):
+                accuracy = row['Accuracy (%)']
+                if accuracy >= 75:
+                    color = '#28a745'  # Green
+                    text_color = '#ffffff'  # White text
+                elif accuracy >= 50:
+                    color = '#ffc107'  # Yellow
+                    text_color = '#000000'  # Black text
+                else:
+                    color = '#dc3545'  # Red
+                    text_color = '#ffffff'  # White text
+
+                # Only color the Accuracy column
+                styles = [''] * len(row)
+                accuracy_col_idx = df_indicators.columns.get_loc('Accuracy (%)')
+                styles[accuracy_col_idx] = f'background-color: {color}; color: {text_color}; font-weight: bold'
+                return styles
+
+            styled_df = df_indicators.style.apply(style_accuracy_row, axis=1).format({
+                'Accuracy (%)': '{:.1f}%'
+            })
+
+            st.dataframe(styled_df, width='stretch', height=600)
+
+            # Download option
+            csv = df_indicators.to_csv(index=False)
+            st.download_button(
+                label="📥 Download Indicator Accuracy Data (CSV)",
+                data=csv,
+                file_name="indicator_accuracy_analysis.csv",
+                mime="text/csv"
+            )
+
+        with tab3:
+            # Separate charts for each section
+            for section in ['Section B', 'Section C', 'Section D']:
+                section_df = df_indicators[df_indicators['Section'] == section]
+
+                if not section_df.empty:
+                    st.subheader(section)
+
+                    fig = px.bar(
+                        section_df,
+                        x='Indicator',
+                        y='Accuracy (%)',
+                        title=f"{section} - Indicator Accuracy",
+                        text='Accuracy (%)',
+                        color_discrete_sequence=['#3498db']
+                    )
+                    fig.update_traces(texttemplate='%{text:.1f}%', textposition='outside')
+                    fig.update_layout(
+                        xaxis_title="Indicator",
+                        yaxis_title="Accuracy (%)",
+                        yaxis_range=[0, 105],
+                        showlegend=False
+                    )
+                    st.plotly_chart(fig, width='stretch')
+
+                    # Show statistics for this section
+                    col1, col2, col3 = st.columns(3)
+                    with col1:
+                        st.metric("Section Average", f"{section_df['Accuracy (%)'].mean():.1f}%")
+                    with col2:
+                        st.metric("Highest", f"{section_df['Accuracy (%)'].max():.1f}%")
+                    with col3:
+                        st.metric("Lowest", f"{section_df['Accuracy (%)'].min():.1f}%")
+
+                    st.markdown("---")
+    else:
+        st.info("No indicator accuracy data available")
+
 def main():
     st.markdown('<h1 class="main-header">🎓 Classroom Observation Analyzer</h1>', unsafe_allow_html=True)
 
