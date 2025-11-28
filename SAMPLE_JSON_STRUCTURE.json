@@ -1,0 +1,194 @@
+[
+  {
+    "id": "unique-observation-id-1",
+    "fde_lesson_plan_id": 1459,
+    "teacher_name": "TEACHER NAME",
+    "school_name": "SCHOOL NAME",
+    "region": "region-name",
+    "status": "completed",
+    "created_at": "2025-11-20T10:10:28.141Z",
+    "completed_at": "2025-11-20T10:14:31.517Z",
+    "audio_url": "https://example.com/audio.m4a",
+    "human_results": {
+      "section_b": {
+        "scores": {
+          "B1": "YES",
+          "B2": "PARTIAL",
+          "B3": "NO",
+          "B4": "YES",
+          "B5": "PARTIAL",
+          "B6": "YES",
+          "B7": "YES",
+          "B8": "YES",
+          "B9": "NO",
+          "B10": "YES",
+          "B11": "NO",
+          "B12": "YES",
+          "B13": "PARTIAL"
+        }
+      },
+      "section_c": {
+        "scores": {
+          "C1": "YES",
+          "C2": "YES",
+          "C3": "PARTIAL",
+          "C4": "YES",
+          "C5": "YES",
+          "C6": "PARTIAL",
+          "C7": "YES",
+          "C8": "YES",
+          "C9": "YES",
+          "C10": "YES",
+          "C11": "PARTIAL"
+        }
+      },
+      "section_d": {
+        "scores": {
+          "D1": "YES",
+          "D2": "PARTIAL",
+          "D3": "NO",
+          "D4": "YES",
+          "D5": "PARTIAL",
+          "D6": "YES"
+        }
+      }
+    },
+
+    "ai_results": {
+      "metrics": {
+        "total_questions": 32,
+        "open_ended_questions": 5,
+        "closed_ended_questions": 27,
+        "student_talk_percentage": 15,
+        "teacher_talk_percentage": 85,
+        "group_work_time": 0,
+        "independent_work_time": 0,
+        "total_duration_minutes": 45
+      },
+
+      "section_b": {
+        "scores": {
+          "B1": "PARTIAL",
+          "B2": "NO",
+          "B3": "NO",
+          "B4": "PARTIAL",
+          "B5": "PARTIAL",
+          "B6": "PARTIAL",
+          "B7": "YES",
+          "B8": "YES",
+          "B9": "PARTIAL",
+          "B10": "YES",
+          "B11": "NO",
+          "B12": "NO",
+          "B13": "PARTIAL"
+        },
+        "evidence": {
+          "B1": {
+            "score": "PARTIAL",
+            "indicator": "Lesson Objectives",
+            "reasoning": "The teacher shares some objectives but not all learning goals are clear.",
+            "strength": "Teacher mentions the topic at the start.",
+            "improvement": "State clear, measurable objectives at the beginning.",
+            "evidence_quotes": [
+              "Today we will learn about verbs",
+              "Open your books to page 77"
+            ]
+          },
+          "B2": {
+            "score": "NO",
+            "indicator": "Use of Resources",
+            "reasoning": "Only textbook is used, no additional materials.",
+            "strength": "",
+            "improvement": "Use flashcards, charts, or real objects to support learning.",
+            "evidence_quotes": [
+              "Open the textbook"
+            ]
+          }
+        },
+        "feedback": {
+          "english": "**What You Did Well:**\n- You started the lesson with clear topic introduction\n- Good classroom management\n\n**What Can Be Better:**\n- Add more visual aids and resources\n- Increase student participation time\n\n**Improvement Suggestions:**\n1. Use more open-ended questions\n2. Incorporate group activities\n3. Add real-life examples",
+          "urdu": "**آپ نے کیا اچھا کیا:**\n- آپ نے سبق کا آغاز اچھے سے کیا\n- کلاس روم کا انتظام اچھا تھا\n\n**کیا بہتر ہو سکتا ہے:**\n- مزید تصویری مواد استعمال کریں\n- طلبا کی شرکت کا وقت بڑھائیں"
+        },
+        "indicator_details": {
+          "B1": {
+            "code": "B1",
+            "indicator": "Lesson Objectives",
+            "full_statement": "The teacher shares the lesson's objectives with students"
+          },
+          "B2": {
+            "code": "B2",
+            "indicator": "Use of Resources",
+            "full_statement": "The teacher uses appropriate resources"
+          }
+        }
+      },
+
+      "section_c": {
+        "scores": {
+          "C1": "YES",
+          "C2": "YES",
+          "C3": "PARTIAL",
+          "C4": "YES",
+          "C5": "YES",
+          "C6": "PARTIAL",
+          "C7": "YES",
+          "C8": "YES",
+          "C9": "YES",
+          "C10": "YES",
+          "C11": "PARTIAL"
+        },
+        "evidence": {
+          "C1": {
+            "score": "YES",
+            "indicator": "Classroom Management",
+            "reasoning": "Teacher maintains good discipline throughout.",
+            "strength": "Students are attentive and follow instructions.",
+            "improvement": "",
+            "evidence_quotes": [
+              "Please sit down quietly",
+              "Good job everyone"
+            ]
+          }
+        },
+        "indicator_details": {
+          "C1": {
+            "code": "C1",
+            "indicator": "Classroom Management",
+            "full_statement": "Teacher maintains effective classroom management"
+          }
+        }
+      },
+
+      "section_d": {
+        "scores": {
+          "D1": "YES",
+          "D2": "PARTIAL",
+          "D3": "NO",
+          "D4": "YES",
+          "D5": "PARTIAL",
+          "D6": "YES"
+        },
+        "evidence": {
+          "D1": {
+            "score": "YES",
+            "indicator": "Assessment",
+            "reasoning": "Teacher checks understanding regularly.",
+            "strength": "Asks questions to gauge comprehension.",
+            "improvement": "",
+            "evidence_quotes": [
+              "Do you understand?",
+              "Can anyone tell me?"
+            ]
+          }
+        },
+        "indicator_details": {
+          "D1": {
+            "code": "D1",
+            "indicator": "Assessment",
+            "full_statement": "Teacher assesses student understanding"
+          }
+        }
+      }
+    }
+  }
+]

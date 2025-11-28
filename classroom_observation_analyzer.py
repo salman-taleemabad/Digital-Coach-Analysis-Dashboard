@@ -558,7 +558,29 @@ def display_analytics_dashboard(observations):
     # Indicator-wise accuracy analysis
     st.markdown("---")
     st.subheader("📊 Indicator-wise Accuracy Analysis")
-    st.markdown("Shows how often Human and AI agree on each specific indicator across all observations")
+
+    # Add explanation box
+    with st.expander("ℹ️ Understanding the Accuracy Calculations", expanded=True):
+        st.markdown("""
+        ### How Accuracies are Calculated:
+
+        **Indicator Accuracy** = (Number of times Human and AI agree on this indicator) ÷ (Total observations with this indicator) × 100
+
+        **Example:** If B1 has 35 matches out of 50 observations:
+        - Indicator B1 Accuracy = 35 ÷ 50 × 100 = **70.0%**
+
+        **Section Average** = (Sum of all indicator accuracies in the section) ÷ (Number of indicators in that section)
+
+        **Example for Section B (13 indicators):**
+        - Section B Average = (70.0 + 70.0 + 58.0 + ... + 26.0) ÷ 13 = **58.5%**
+
+        **Overall Accuracy (Weighted)** = (Total matches across all indicators) ÷ (Total comparisons across all indicators) × 100
+        - This gives equal weight to each indicator comparison
+        - Sections with more indicators have proportionally more influence
+
+        **Overall Accuracy (Simple Average)** = (Section B Average + Section C Average + Section D Average) ÷ 3
+        - This gives equal weight to each section regardless of indicator count
+        """)
 
     # Calculate indicator-wise accuracy
     indicator_accuracy = {}
@@ -631,14 +653,68 @@ def display_analytics_dashboard(observations):
             )
             st.plotly_chart(fig, width='stretch')
 
-            # Add interpretation
+            # Add interpretation with detailed calculations
             avg_indicator_accuracy = df_indicators['Accuracy (%)'].mean()
             best_indicator = df_indicators.loc[df_indicators['Accuracy (%)'].idxmax()]
             worst_indicator = df_indicators.loc[df_indicators['Accuracy (%)'].idxmin()]
 
+            # Calculate section averages
+            section_b_avg = df_indicators[df_indicators['Section'] == 'Section B']['Accuracy (%)'].mean()
+            section_c_avg = df_indicators[df_indicators['Section'] == 'Section C']['Accuracy (%)'].mean()
+            section_d_avg = df_indicators[df_indicators['Section'] == 'Section D']['Accuracy (%)'].mean()
+
+            # Calculate overall accuracy (weighted)
+            total_matches = df_indicators['Matches'].sum()
+            total_comparisons = df_indicators['Total'].sum()
+            overall_weighted = (total_matches / total_comparisons * 100) if total_comparisons > 0 else 0
+
+            # Calculate overall accuracy (simple average of sections)
+            overall_simple = (section_b_avg + section_c_avg + section_d_avg) / 3
+
+            # Display metrics
+            st.markdown("### 📈 Overall Accuracy Metrics")
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.markdown(f"""
+                <div style='background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                            color: white; padding: 1.5rem; border-radius: 0.5rem; text-align: center;'>
+                    <h2 style='margin: 0; color: white;'>{overall_weighted:.1f}%</h2>
+                    <p style='margin: 0.5rem 0 0 0; font-size: 0.9rem;'><b>Weighted Average (Indicator-level)</b></p>
+                    <p style='margin: 0.3rem 0 0 0; font-size: 0.8rem;'>
+                        Formula: {total_matches} matches ÷ {total_comparisons} total = {overall_weighted:.1f}%
+                    </p>
+                    <p style='margin: 0.3rem 0 0 0; font-size: 0.75rem; opacity: 0.9;'>
+                        Each indicator comparison counts equally
+                    </p>
+                </div>
+                """, unsafe_allow_html=True)
+
+            with col2:
+                st.markdown(f"""
+                <div style='background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+                            color: white; padding: 1.5rem; border-radius: 0.5rem; text-align: center;'>
+                    <h2 style='margin: 0; color: white;'>{overall_simple:.1f}%</h2>
+                    <p style='margin: 0.5rem 0 0 0; font-size: 0.9rem;'><b>Simple Average (Section-level)</b></p>
+                    <p style='margin: 0.3rem 0 0 0; font-size: 0.8rem;'>
+                        Formula: ({section_b_avg:.1f} + {section_c_avg:.1f} + {section_d_avg:.1f}) ÷ 3 = {overall_simple:.1f}%
+                    </p>
+                    <p style='margin: 0.3rem 0 0 0; font-size: 0.75rem; opacity: 0.9;'>
+                        Each section counts equally
+                    </p>
+                </div>
+                """, unsafe_allow_html=True)
+
+            st.markdown("---")
+
             col1, col2, col3 = st.columns(3)
             with col1:
-                st.metric("Average Indicator Accuracy", f"{avg_indicator_accuracy:.1f}%")
+                st.metric(
+                    "Average of All Indicators",
+                    f"{avg_indicator_accuracy:.1f}%",
+                    help=f"Mean of all {len(df_indicators)} indicator accuracies"
+                )
             with col2:
                 st.metric(
                     "Best Performing Indicator",
@@ -712,10 +788,22 @@ def display_analytics_dashboard(observations):
                     )
                     st.plotly_chart(fig, width='stretch')
 
-                    # Show statistics for this section
+                    # Show statistics for this section with calculation details
+                    section_avg = section_df['Accuracy (%)'].mean()
+                    section_sum = section_df['Accuracy (%)'].sum()
+                    section_count = len(section_df)
+
+                    st.info(f"""
+                    **Section Average Calculation:**
+
+                    Formula: (Sum of all indicator accuracies) ÷ (Number of indicators)
+
+                    Calculation: {section_sum:.1f}% ÷ {section_count} indicators = **{section_avg:.1f}%**
+                    """)
+
                     col1, col2, col3 = st.columns(3)
                     with col1:
-                        st.metric("Section Average", f"{section_df['Accuracy (%)'].mean():.1f}%")
+                        st.metric("Section Average", f"{section_avg:.1f}%")
                     with col2:
                         st.metric("Highest", f"{section_df['Accuracy (%)'].max():.1f}%")
                     with col3:
