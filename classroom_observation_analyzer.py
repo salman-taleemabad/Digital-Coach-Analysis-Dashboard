@@ -610,10 +610,10 @@ def display_analytics_dashboard(observations):
                         if human_score == ai_score:
                             indicator_accuracy[indicator]['matches'] += 1
 
-    # Create DataFrame for indicator accuracy
+    # Create DataFrame for indicator accuracy with natural sorting
     if indicator_accuracy:
         indicator_data = []
-        for indicator, data in sorted(indicator_accuracy.items()):
+        for indicator, data in sorted(indicator_accuracy.items(), key=lambda x: natural_sort_key(x[0])):
             accuracy = (data['matches'] / data['total'] * 100) if data['total'] > 0 else 0
             indicator_data.append({
                 'Indicator': indicator,
@@ -813,60 +813,397 @@ def display_analytics_dashboard(observations):
     else:
         st.info("No indicator accuracy data available")
 
+def natural_sort_key(indicator):
+    """
+    Generate a sort key for natural sorting of indicators.
+    Example: B1, B2, B3, ..., B9, B10 (not B1, B10, B11, ..., B2)
+    """
+    import re
+    parts = re.split('(\d+)', indicator)
+    return [int(part) if part.isdigit() else part for part in parts]
+
+def calculate_indicator_accuracies(observations):
+    """Calculate indicator-wise accuracies for a dataset"""
+    indicator_accuracy = {}
+
+    for obs in observations:
+        human_results = obs.get('human_results')
+        if not human_results:
+            continue
+
+        for section_name in ['section_b', 'section_c', 'section_d']:
+            if section_name in human_results:
+                human_scores = human_results[section_name].get('scores', {})
+                ai_scores = obs.get('ai_results', {}).get(section_name, {}).get('scores', {})
+
+                if human_scores and ai_scores:
+                    for indicator, human_score in human_scores.items():
+                        ai_score = ai_scores.get(indicator)
+
+                        if indicator not in indicator_accuracy:
+                            indicator_accuracy[indicator] = {
+                                'matches': 0,
+                                'total': 0,
+                                'section': section_name.replace('section_', '').upper()
+                            }
+
+                        indicator_accuracy[indicator]['total'] += 1
+                        if human_score == ai_score:
+                            indicator_accuracy[indicator]['matches'] += 1
+
+    # Convert to DataFrame with natural sorting
+    indicator_data = []
+    for indicator, data in sorted(indicator_accuracy.items(), key=lambda x: natural_sort_key(x[0])):
+        accuracy = (data['matches'] / data['total'] * 100) if data['total'] > 0 else 0
+        indicator_data.append({
+            'Indicator': indicator,
+            'Section': f"Section {data['section']}",
+            'Matches': data['matches'],
+            'Total': data['total'],
+            'Accuracy (%)': accuracy
+        })
+
+    return pd.DataFrame(indicator_data) if indicator_data else None
+
+def display_comparison_dashboard(before_observations, after_observations):
+    """Display comparison between before and after fine-tuning results"""
+    st.header("🔄 Before vs After Fine-tuning Comparison")
+
+    # Calculate accuracies for both datasets
+    before_df = calculate_indicator_accuracies(before_observations)
+    after_df = calculate_indicator_accuracies(after_observations)
+
+    if before_df is None or after_df is None:
+        st.error("Unable to calculate accuracies. Please check your data files.")
+        return
+
+    # Merge datasets for comparison
+    comparison_df = before_df.merge(
+        after_df,
+        on=['Indicator', 'Section'],
+        suffixes=('_before', '_after'),
+        how='outer'
+    ).fillna(0)
+
+    # Calculate improvement
+    comparison_df['Improvement (%)'] = comparison_df['Accuracy (%)_after'] - comparison_df['Accuracy (%)_before']
+    comparison_df['Improvement_abs'] = comparison_df['Improvement (%)'].abs()
+
+    # Overall statistics
+    st.markdown("### 📊 Overall Comparison")
+
+    # Calculate section averages
+    before_section_avg = {}
+    after_section_avg = {}
+    for section in ['Section B', 'Section C', 'Section D']:
+        before_section_avg[section] = before_df[before_df['Section'] == section]['Accuracy (%)'].mean()
+        after_section_avg[section] = after_df[after_df['Section'] == section]['Accuracy (%)'].mean()
+
+    # Overall accuracy
+    before_overall = (before_df['Matches'].sum() / before_df['Total'].sum() * 100)
+    after_overall = (after_df['Matches'].sum() / after_df['Total'].sum() * 100)
+    overall_improvement = after_overall - before_overall
+
+    # Display overall metrics
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        st.markdown(f"""
+        <div style='background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+                    color: white; padding: 1.5rem; border-radius: 0.5rem; text-align: center;'>
+            <h3 style='margin: 0; color: white;'>Before Fine-tuning</h3>
+            <h1 style='margin: 0.5rem 0; color: white;'>{before_overall:.1f}%</h1>
+            <p style='margin: 0; font-size: 0.9rem;'>
+                {before_df['Matches'].sum()}/{before_df['Total'].sum()} matches
+            </p>
+            <p style='margin: 0.3rem 0 0 0; font-size: 0.8rem; opacity: 0.9;'>
+                {len(before_observations)} observations
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col2:
+        improvement_color = "#28a745" if overall_improvement >= 0 else "#dc3545"
+        improvement_symbol = "↑" if overall_improvement >= 0 else "↓"
+        st.markdown(f"""
+        <div style='background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    color: white; padding: 1.5rem; border-radius: 0.5rem; text-align: center;'>
+            <h3 style='margin: 0; color: white;'>Improvement</h3>
+            <h1 style='margin: 0.5rem 0; color: {improvement_color};'>{improvement_symbol} {abs(overall_improvement):.1f}%</h1>
+            <p style='margin: 0; font-size: 0.9rem;'>
+                {after_df['Matches'].sum() - before_df['Matches'].sum()} more matches
+            </p>
+            <p style='margin: 0.3rem 0 0 0; font-size: 0.8rem; opacity: 0.9;'>
+                Overall performance change
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col3:
+        st.markdown(f"""
+        <div style='background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+                    color: white; padding: 1.5rem; border-radius: 0.5rem; text-align: center;'>
+            <h3 style='margin: 0; color: white;'>After Fine-tuning</h3>
+            <h1 style='margin: 0.5rem 0; color: white;'>{after_overall:.1f}%</h1>
+            <p style='margin: 0; font-size: 0.9rem;'>
+                {after_df['Matches'].sum()}/{after_df['Total'].sum()} matches
+            </p>
+            <p style='margin: 0.3rem 0 0 0; font-size: 0.8rem; opacity: 0.9;'>
+                {len(after_observations)} observations
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    # Section-wise comparison
+    st.markdown("### 📈 Section-wise Comparison")
+
+    col1, col2, col3 = st.columns(3)
+
+    for idx, (section, col) in enumerate(zip(['Section B', 'Section C', 'Section D'], [col1, col2, col3])):
+        with col:
+            before_avg = before_section_avg.get(section, 0)
+            after_avg = after_section_avg.get(section, 0)
+            improvement = after_avg - before_avg
+
+            improvement_color = "#28a745" if improvement >= 0 else "#dc3545"
+            improvement_text = f"+{improvement:.1f}%" if improvement >= 0 else f"{improvement:.1f}%"
+
+            st.markdown(f"**{section}**")
+            st.metric(
+                "Before → After",
+                f"{after_avg:.1f}%",
+                improvement_text,
+                delta_color="normal" if improvement >= 0 else "inverse"
+            )
+            st.progress(after_avg / 100)
+            st.caption(f"Before: {before_avg:.1f}%")
+
+    st.markdown("---")
+
+    # Detailed indicator comparison
+    st.markdown("### 📊 Indicator-wise Comparison")
+
+    tab1, tab2, tab3 = st.tabs(["📈 Improvement Chart", "📋 Comparison Table", "🎯 Top Changes"])
+
+    with tab1:
+        # Bar chart showing before vs after
+        chart_data = []
+        for _, row in comparison_df.iterrows():
+            chart_data.append({
+                'Indicator': row['Indicator'],
+                'Type': 'Before',
+                'Accuracy (%)': row['Accuracy (%)_before'],
+                'Section': row['Section']
+            })
+            chart_data.append({
+                'Indicator': row['Indicator'],
+                'Type': 'After',
+                'Accuracy (%)': row['Accuracy (%)_after'],
+                'Section': row['Section']
+            })
+
+        chart_df = pd.DataFrame(chart_data)
+
+        fig = px.bar(
+            chart_df,
+            x='Indicator',
+            y='Accuracy (%)',
+            color='Type',
+            barmode='group',
+            title="Before vs After Accuracy by Indicator",
+            color_discrete_map={'Before': '#f093fb', 'After': '#4facfe'},
+            facet_col='Section',
+            facet_col_wrap=1,
+            height=900
+        )
+        fig.update_layout(showlegend=True)
+        st.plotly_chart(fig, width='stretch')
+
+    with tab2:
+        # Detailed comparison table
+        display_df = comparison_df[['Indicator', 'Section', 'Accuracy (%)_before', 'Accuracy (%)_after', 'Improvement (%)']].copy()
+        display_df.columns = ['Indicator', 'Section', 'Before (%)', 'After (%)', 'Improvement (%)']
+
+        # Style the dataframe with better color contrast
+        def highlight_improvement(row):
+            improvement = row['Improvement (%)']
+            if improvement > 0:
+                # Bright green background with white text
+                bg_color = '#28a745'
+                text_color = '#ffffff'
+            elif improvement < 0:
+                # Bright red background with white text
+                bg_color = '#dc3545'
+                text_color = '#ffffff'
+            else:
+                # Yellow background with black text
+                bg_color = '#ffc107'
+                text_color = '#000000'
+
+            styles = [''] * len(row)
+            improvement_idx = display_df.columns.get_loc('Improvement (%)')
+            styles[improvement_idx] = f'background-color: {bg_color}; color: {text_color}; font-weight: bold; font-size: 15px'
+            return styles
+
+        styled_df = display_df.style.apply(highlight_improvement, axis=1).format({
+            'Before (%)': '{:.1f}%',
+            'After (%)': '{:.1f}%',
+            'Improvement (%)': '{:+.1f}%'
+        })
+
+        st.dataframe(styled_df, width='stretch', height=600)
+
+        # Download button
+        csv = display_df.to_csv(index=False)
+        st.download_button(
+            label="📥 Download Comparison Data (CSV)",
+            data=csv,
+            file_name="before_after_comparison.csv",
+            mime="text/csv"
+        )
+
+    with tab3:
+        # Show top improvements and declines
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.markdown("#### ✅ Top 5 Improvements")
+            top_improvements = comparison_df.nlargest(5, 'Improvement (%)')
+            for _, row in top_improvements.iterrows():
+                st.success(f"**{row['Indicator']}**: {row['Accuracy (%)_before']:.1f}% → {row['Accuracy (%)_after']:.1f}% (+{row['Improvement (%)']:.1f}%)")
+
+        with col2:
+            st.markdown("#### ⚠️ Top 5 Declines")
+            top_declines = comparison_df.nsmallest(5, 'Improvement (%)')
+            for _, row in top_declines.iterrows():
+                if row['Improvement (%)'] < 0:
+                    st.error(f"**{row['Indicator']}**: {row['Accuracy (%)_before']:.1f}% → {row['Accuracy (%)_after']:.1f}% ({row['Improvement (%)']:.1f}%)")
+                else:
+                    st.info(f"**{row['Indicator']}**: {row['Accuracy (%)_before']:.1f}% → {row['Accuracy (%)_after']:.1f}% (+{row['Improvement (%)']:.1f}%)")
+
+    st.markdown("---")
+
+    # Summary statistics
+    st.markdown("### 📝 Summary")
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    improved_count = len(comparison_df[comparison_df['Improvement (%)'] > 0])
+    declined_count = len(comparison_df[comparison_df['Improvement (%)'] < 0])
+    unchanged_count = len(comparison_df[comparison_df['Improvement (%)'] == 0])
+    avg_improvement = comparison_df['Improvement (%)'].mean()
+
+    col1.metric("Indicators Improved", f"{improved_count}/{len(comparison_df)}")
+    col2.metric("Indicators Declined", f"{declined_count}/{len(comparison_df)}")
+    col3.metric("Unchanged", f"{unchanged_count}/{len(comparison_df)}")
+    col4.metric("Avg Improvement", f"{avg_improvement:+.1f}%")
+
 def main():
     st.markdown('<h1 class="main-header">🎓 Classroom Observation Analyzer</h1>', unsafe_allow_html=True)
 
-    # File upload in sidebar
+    # Mode selection in sidebar
     with st.sidebar:
+        st.header("🎯 Analysis Mode")
+        analysis_mode = st.radio(
+            "Choose mode:",
+            ["📊 Single File Analysis", "🔄 Before/After Comparison"],
+            help="Single File: Analyze one dataset\nComparison: Compare before vs after fine-tuning"
+        )
+
+        st.markdown("---")
         st.header("📁 Upload Data")
-        uploaded_file = st.file_uploader("Upload JSON File", type=['json'])
+
+        if analysis_mode == "📊 Single File Analysis":
+            uploaded_file = st.file_uploader("Upload JSON File", type=['json'])
+            before_file = None
+            after_file = None
+        else:  # Comparison mode
+            st.markdown("**Before Fine-tuning:**")
+            before_file = st.file_uploader("Upload Before Results", type=['json'], key='before')
+            st.markdown("**After Fine-tuning:**")
+            after_file = st.file_uploader("Upload After Results", type=['json'], key='after')
+            uploaded_file = None
 
         st.markdown("---")
 
-    if uploaded_file is None:
-        st.info("👆 Please upload a JSON file from the sidebar to begin analysis")
+    # Handle different modes
+    if analysis_mode == "📊 Single File Analysis":
+        if uploaded_file is None:
+            st.info("👆 Please upload a JSON file from the sidebar to begin analysis")
 
-        with st.expander("📋 About This Application"):
-            st.markdown("""
-            This application provides comprehensive analysis of classroom observations:
+            with st.expander("📋 About This Application"):
+                st.markdown("""
+                This application provides comprehensive analysis of classroom observations:
 
-            **Key Features:**
-            - 🔍 **Search & Navigate**: Easily browse through observations
-            - 📊 **Metrics Analysis**: View detailed teaching metrics
-            - 🤝 **Human vs AI Comparison**: Compare scores across all sections
-            - 📈 **Accuracy Calculation**: See agreement percentages
-            - 📑 **Evidence & Feedback**: Detailed reasoning and suggestions
-            - 🎯 **Analytics Dashboard**: Overall statistics and trends
+                **Key Features:**
+                - 🔍 **Search & Navigate**: Easily browse through observations
+                - 📊 **Metrics Analysis**: View detailed teaching metrics
+                - 🤝 **Human vs AI Comparison**: Compare scores across all sections
+                - 📈 **Accuracy Calculation**: See agreement percentages
+                - 📑 **Evidence & Feedback**: Detailed reasoning and suggestions
+                - 🎯 **Analytics Dashboard**: Overall statistics and trends
 
-            **Sections Analyzed:**
-            - Section B: Teaching Indicators
-            - Section C: Additional Indicators
-            - Section D: Additional Indicators
-            """)
+                **Sections Analyzed:**
+                - Section B: Teaching Indicators
+                - Section C: Additional Indicators
+                - Section D: Additional Indicators
+                """)
 
-    else:
-        # Load data
-        observations = load_json_data(uploaded_file)
+        else:
+            # Load data
+            observations = load_json_data(uploaded_file)
 
-        if observations:
-            # Display observation selector in sidebar
-            selected_observation, selected_idx = display_observation_selector(observations)
+            if observations:
+                # Display observation selector in sidebar
+                selected_observation, selected_idx = display_observation_selector(observations)
 
-            # Main navigation
-            st.sidebar.markdown("---")
-            view_mode = st.sidebar.radio(
-                "View Mode:",
-                ["📋 Single Observation", "📊 Analytics Dashboard"]
-            )
+                # Main navigation
+                st.sidebar.markdown("---")
+                view_mode = st.sidebar.radio(
+                    "View Mode:",
+                    ["📋 Single Observation", "📊 Analytics Dashboard"]
+                )
 
-            if view_mode == "📋 Single Observation":
-                if selected_observation:
-                    display_observation_detail(selected_observation, selected_idx)
+                if view_mode == "📋 Single Observation":
+                    if selected_observation:
+                        display_observation_detail(selected_observation, selected_idx)
+                    else:
+                        st.warning("No observations found matching your search criteria")
+
                 else:
-                    st.warning("No observations found matching your search criteria")
+                    display_analytics_dashboard(observations)
 
-            else:
-                display_analytics_dashboard(observations)
+    else:  # Comparison mode
+        if before_file is None or after_file is None:
+            st.info("👆 Please upload both Before and After JSON files from the sidebar")
+
+            with st.expander("📋 About Comparison Mode"):
+                st.markdown("""
+                **Comparison Mode** allows you to compare AI performance before and after fine-tuning:
+
+                **What You'll See:**
+                - 📊 **Side-by-side accuracy metrics** for before vs after
+                - 📈 **Improvement percentages** for each indicator
+                - 🎯 **Section-wise comparison** showing which areas improved most
+                - 📉 **Visual charts** highlighting changes
+                - ✅ **Indicators that improved**
+                - ⚠️ **Indicators that declined** (if any)
+
+                **How to Use:**
+                1. Upload your **before fine-tuning** results (e.g., baseline model)
+                2. Upload your **after fine-tuning** results (e.g., improved model)
+                3. View comprehensive comparison analysis
+                """)
+
+        else:
+            # Load both datasets
+            before_obs = load_json_data(before_file)
+            after_obs = load_json_data(after_file)
+
+            if before_obs and after_obs:
+                display_comparison_dashboard(before_obs, after_obs)
 
 if __name__ == "__main__":
     main()
